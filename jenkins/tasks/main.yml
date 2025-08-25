@@ -1,0 +1,56 @@
+---
+# tasks file for jenkins
+- name: Shell commands
+  ansible.builtin.shell:
+    cmd: |
+      wget -O /etc/apt/keyrings/jenkins-keyring.asc \
+        https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key
+      echo "deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc]" \
+        https://pkg.jenkins.io/debian-stable binary/ | sudo tee \
+        /etc/apt/sources.list.d/jenkins.list > /dev/null
+
+  register: jenkins_check
+  when: ansible_facts.distribution == 'Ubuntu'
+
+- name: Update cache
+  ansible.builtin.apt:
+    update_cache: yes
+  when: ansible_facts.distribution == 'Ubuntu' and jenkins_check.changed == true
+
+
+- name: Install Java packages
+  ansible.builtin.apt:
+    name: "{{ item }}"
+    state: present
+  loop: 
+    - fontconfig
+    - openjdk-21-jre
+  when: ansible_facts.distribution == 'Ubuntu'
+  notify: Install jenkins
+
+
+- name: Shell commands
+  ansible.builtin.shell:
+    cmd: |
+      wget -O /etc/yum.repos.d/jenkins.repo \
+      https://pkg.jenkins.io/redhat-stable/jenkins.repo
+      rpm --import https://pkg.jenkins.io/redhat-stable/jenkins.io-2023.key
+
+  register: jenkins_check
+  when: ansible_facts.distribution == 'CentOS'
+
+- name: Update cache
+  ansible.builtin.dnf:
+    update_cache: true
+  when: ansible_facts.distribution == 'CentOS'
+
+- name: Install Java and jenkins
+  ansible.builtin.dnf:
+    name: "{{ item }}"
+    state: present
+  loop: 
+    - fontconfig
+    - java-21-openjdk
+    - jenkins
+  when: ansible_facts.distribution == 'CentOS'
+  notify: restart and enable service

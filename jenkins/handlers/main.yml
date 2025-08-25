@@ -1,0 +1,14 @@
+---
+# handlers file for jenkins
+- name: Install jenkins
+  ansible.builtin.apt:
+    name: jenkins
+    state: present
+    enabled: true
+  when: ansible_facts.distribution == 'Ubuntu'
+
+- name: restart and enable service
+  ansible.builtin.service:
+    name: jenkins
+    state: started
+    enabled: true

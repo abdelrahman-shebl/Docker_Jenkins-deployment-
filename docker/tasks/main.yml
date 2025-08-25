@@ -1,0 +1,76 @@
+
+- name: Update repositories cache 
+  ansible.builtin.apt:
+    update_cache: yes
+  when: ansible_facts.distribution == 'Ubuntu'
+
+- name: Install packages
+  ansible.builtin.apt:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - ca-certificates 
+    - curl
+  when: ansible_facts.distribution == 'Ubuntu'
+
+- name: This command will do some shell commands
+  ansible.builtin.shell:
+    cmd: |
+      install -m 0755 -d /etc/apt/keyrings
+      curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+      chmod a+r /etc/apt/keyrings/docker.asc
+      echo \
+        "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
+        $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable" | \
+        sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+  register: check_docker
+
+
+- name: Update repositories cache 
+  ansible.builtin.apt:
+    update_cache: yes
+  when: ansible_facts.distribution == 'Ubuntu' and check_docker.changed == true
+
+- name: Install packages
+  ansible.builtin.apt:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - docker-ce
+    - docker-ce-cli
+    - containerd.io
+    - docker-buildx-plugin
+    - docker-compose-plugin
+  when: ansible_facts.distribution == 'Ubuntu'
+
+- name: Install dnf-plugins
+  ansible.builtin.dnf:
+    name: dnf-plugins-core
+    state: present
+  when: ansible_facts.distribution == 'CentOS'
+
+- name: This command will do some shell commands
+  ansible.builtin.shell:
+    cmd: |
+      dnf config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo
+
+
+- name: Install packages
+  ansible.builtin.dnf:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - docker-ce
+    - docker-ce-cli
+    - containerd.io
+    - docker-buildx-plugin
+    - docker-compose-plugin
+  when: ansible_facts.distribution == 'CentOS'
+  register: centos_check
+
+- name: Make sure a service unit is running
+  ansible.builtin.systemd_service:
+    state: started
+    enabled: true
+    name: docker
+  when: ansible_facts.distribution == 'CentOS'
